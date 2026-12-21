@@ -40,6 +40,9 @@ jobs:
 
       - run: flutter pub get
 
+      - name: App icon
+        run: dart run flutter_launcher_icons
+
       - name: Build APK
         run: flutter build apk --release
 
@@ -76,6 +79,9 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSContactsUsageDescription string 일정 참석자 정보를 읽기 위해 필요합니다." ios/Runner/Info.plist || true
 
       - run: flutter pub get
+
+      - name: App icon
+        run: dart run flutter_launcher_icons
 
       - name: Build iOS (서명 없음)
         run: flutter build ios --release --no-codesign
