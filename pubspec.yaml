@@ -1,0 +1,33 @@
+name: hagio_calender
+description: "hagioCalender - 삼성 캘린더 스타일 월간 캘린더 앱"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # 상태 관리 (ChangeNotifier + Provider)
+  provider: ^6.1.2
+  # CSV 파일 선택
+  file_picker: '>=8.0.0 <11.0.0'
+  # 휴대폰에 동기화된 구글 캘린더 읽기
+  device_calendar: ^4.3.3
+  # 동기화할 캘린더 선택 저장
+  shared_preferences: ^2.3.2
+  # 휴대폰 내부 저장 경로
+  path_provider: ^2.1.4
+  # EUC-KR(엑셀에서 저장한 한글 CSV) 디코딩
+  charset: ^2.0.1
+  # flutter_localizations가 고정하는 버전을 그대로 사용
+  intl: any
+
+dev_dependencies:
+  flutter_lints: any
+
+flutter:
+  uses-material-design: true
