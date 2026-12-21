@@ -253,7 +253,9 @@ class _EventEditScreenState extends State<EventEditScreen> {
                               ? '수정된 일정'
                               : e.source == 'google'
                                   ? '구글 캘린더 일정'
-                                  : 'CSV 일정',
+                                  : e.source == 'ics'
+                                      ? 'ICS 일정'
+                                      : 'CSV 일정',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,

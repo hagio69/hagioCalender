@@ -95,14 +95,14 @@ class _DayCard extends StatelessWidget {
               children: [
                 Text('${day.day}',
                     style: TextStyle(
-                        fontSize: 34,
+                        fontSize: 28,
                         fontWeight: FontWeight.w800,
                         color: dayColor)),
                 const SizedBox(width: 8),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),
                   child: Text('${weekdayKo(day)}요일',
-                      style: TextStyle(fontSize: 17, color: dayColor)),
+                      style: TextStyle(fontSize: 15, color: dayColor)),
                 ),
                 const Spacer(),
                 Padding(
@@ -151,7 +151,7 @@ class _EventTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = CalColors.of(context);
     final titleStyle = TextStyle(
-      fontSize: 16,
+      fontSize: 15,
       color: e.changed ? colors.changedText : colors.text,
       fontWeight: e.changed ? FontWeight.w700 : FontWeight.w500,
     );
@@ -174,8 +174,8 @@ class _EventTile extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 5,
-              height: 42,
+              width: 4,
+              height: 36,
               decoration: BoxDecoration(
                 color: colors.bar(e),
                 borderRadius: BorderRadius.circular(3),

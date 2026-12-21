@@ -69,8 +69,11 @@ class WeekRow extends StatelessWidget {
     required this.onDayTap,
   });
 
-  static const double headerH = 32;
-  static const double laneH = 22;
+  static const double headerH = 22;
+  static const double laneH = 15.5;
+
+  /// 하루에 보이는 최대 줄 수 (넘치면 마지막 줄에 +N)
+  static const int maxVisible = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +85,8 @@ class WeekRow extends StatelessWidget {
       final w = c.maxWidth;
       final h = c.maxHeight;
       final cellW = w / 7;
-      var maxLanes = ((h - headerH - 2) / laneH).floor();
+      var maxLanes = ((h - headerH - 1) / laneH).floor();
+      if (maxLanes > maxVisible) maxLanes = maxVisible;
       if (maxLanes < 0) maxLanes = 0;
 
       // 1) 이번 주에 걸친 일정 모으기
@@ -160,26 +164,27 @@ class WeekRow extends StatelessWidget {
         Widget num = Text(
           '${d.day}',
           style: TextStyle(
-            fontSize: 17,
+            fontSize: 13,
+            height: 1.2,
             fontWeight: FontWeight.w600,
             color: isToday ? colors.todayText : numColor,
           ),
         );
         if (isToday) {
           num = Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
             decoration: BoxDecoration(
               color: colors.todayBg,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(5),
             ),
             child: num,
           );
         }
         children.add(Positioned(
           left: col * cellW,
-          top: 3,
+          top: 2,
           width: cellW,
-          height: headerH - 4,
+          height: headerH - 3,
           child: Opacity(
             opacity: inMonth ? 1 : 0.4,
             child: Center(child: num),
@@ -204,15 +209,15 @@ class WeekRow extends StatelessWidget {
           left: s.start * cellW + 1.5,
           width: s.len * cellW - 3,
           top: headerH + s.lane * laneH,
-          height: laneH - 2,
+          height: laneH - 1.5,
           child: Opacity(
             opacity: allOut ? 0.4 : 1,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 2.5),
               alignment: s.len > 1 ? Alignment.center : Alignment.centerLeft,
               decoration: BoxDecoration(
                 color: bg,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(3),
               ),
               child: Text(
                 s.e.title,
@@ -220,7 +225,7 @@ class WeekRow extends StatelessWidget {
                 softWrap: false,
                 overflow: TextOverflow.clip,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 11,
                   height: 1.15,
                   color: fg,
                   fontWeight: s.e.changed ? FontWeight.w700 : FontWeight.w400,
@@ -239,16 +244,16 @@ class WeekRow extends StatelessWidget {
             left: col * cellW + 1.5,
             width: cellW - 3,
             top: headerH + (maxLanes - 1) * laneH,
-            height: laneH - 2,
+            height: laneH - 1.5,
             child: Opacity(
               opacity: days[col].month == month ? 1 : 0.4,
               child: Padding(
-                padding: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.only(left: 5),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '+${hiddenCount[col]}',
-                    style: TextStyle(fontSize: 13, color: colors.sub),
+                    style: TextStyle(fontSize: 11, color: colors.sub),
                   ),
                 ),
               ),
@@ -268,8 +273,8 @@ class WeekRow extends StatelessWidget {
           child: IgnorePointer(
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(color: colors.select, width: 2),
-                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: colors.select, width: 1.5),
+                borderRadius: BorderRadius.circular(6),
               ),
             ),
           ),

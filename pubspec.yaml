@@ -23,11 +23,23 @@ dependencies:
   path_provider: ^2.1.4
   # EUC-KR(엑셀에서 저장한 한글 CSV) 디코딩
   charset: ^2.0.1
+  # 구글 캘린더 내보내기 zip 풀기
+  archive: '>=3.4.0 <5.0.0'
   # flutter_localizations가 고정하는 버전을 그대로 사용
   intl: any
 
 dev_dependencies:
   flutter_lints: any
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
+
+# 앱 아이콘 (6번 연도별 기록) — 워크플로에서 dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/icon.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#EEF4E6"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"

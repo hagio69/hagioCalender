@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../models/event.dart';
 import '../providers/calendar_provider.dart';
 import '../services/csv_importer.dart';
+import '../services/ics_importer.dart';
 import '../services/google_sync.dart';
 import 'package:device_calendar/device_calendar.dart' as dc;
 import '../theme.dart';
@@ -91,8 +92,8 @@ class _MonthScreenState extends State<MonthScreen> {
     _quickFocus.unfocus();
   }
 
-  // ───────── CSV 불러오기 ─────────
-  Future<void> _importCsv() async {
+  // ───────── 파일 불러오기 (CSV·TXT·ICS·ZIP) ─────────
+  Future<void> _importFile() async {
     final prov = context.read<CalendarProvider>();
     final messenger = ScaffoldMessenger.of(context);
     void toast(String m) =>
@@ -100,6 +101,7 @@ class _MonthScreenState extends State<MonthScreen> {
 
     FilePickerResult? res;
     try {
+      // 확장자와 상관없이 고르고, 내용으로 형식을 판단한다 (.csv .txt .ics .zip)
       res = await FilePicker.platform
           .pickFiles(type: FileType.any, withData: true);
     } catch (e) {
@@ -117,58 +119,97 @@ class _MonthScreenState extends State<MonthScreen> {
       return;
     }
 
-    final result = CsvImporter.parse(CsvImporter.decode(bytes));
-    if (result.events.isEmpty) {
-      toast('불러올 일정이 없습니다. 구글 캘린더 형식 CSV인지 확인해 주세요.');
+    final events = <CalEvent>[];
+    var skipped = 0;
+    var hasIcs = false;
+    try {
+      final texts = IcsImporter.isZip(bytes)
+          ? IcsImporter.textsFromZip(bytes)
+          : [CsvImporter.decode(bytes)];
+      for (final t in texts) {
+        final r = IcsImporter.looksLikeIcs(t)
+            ? IcsImporter.parse(t)
+            : CsvImporter.parse(t);
+        if (IcsImporter.looksLikeIcs(t)) hasIcs = true;
+        events.addAll(r.events);
+        skipped += r.skipped;
+      }
+    } catch (e) {
+      toast('파일 내용을 읽지 못했습니다: $e');
+      return;
+    }
+    if (events.isEmpty) {
+      toast('불러올 일정이 없습니다. CSV(TXT) 또는 ICS 파일인지 확인해 주세요.');
       return;
     }
     if (!mounted) return;
 
+    final result = ImportResult(events, skipped);
     final counts = result.countsByYear;
     final thisYear = DateTime.now().year;
+    // 기본: 올해 이전 년도만 체크 (올해는 동기화 버튼 사용)
+    final chosen = <int>{
+      ...counts.keys.where((y) => y < thisYear),
+    };
+    if (chosen.isEmpty) chosen.addAll(counts.keys);
+
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('CSV 불러오기'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('파일: ${pf.name}'),
-            const SizedBox(height: 12),
-            for (final e in counts.entries)
-              Text(
-                '• ${e.key}년  ${e.value}개'
-                '${prov.countYear(e.key) > 0 ? '  (기존 ${prov.countYear(e.key)}개 삭제)' : ''}',
-              ),
-            if (result.skipped > 0) ...[
-              const SizedBox(height: 8),
-              Text('날짜를 읽지 못한 줄 ${result.skipped}개는 건너뜁니다.'),
-            ],
-            if (counts.containsKey(thisYear)) ...[
-              const SizedBox(height: 8),
-              const Text('※ 올해 일정이 들어 있습니다. 구글 동기화 내용은 지워집니다.',
-                  style: TextStyle(color: Colors.orange)),
-            ],
-            const SizedBox(height: 8),
-            const Text('위 년도의 기존 일정(구글 동기화·앱에서 추가·수정한 일정 포함)은 모두 지우고 CSV 내용으로 바꿉니다.',
-                style: TextStyle(fontSize: 13)),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        return AlertDialog(
+          title: Text(hasIcs ? 'ICS 불러오기' : 'CSV 불러오기'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                Text('파일: ${pf.name}'),
+                const SizedBox(height: 4),
+                const Text('불러올 년도를 고르세요.',
+                    style: TextStyle(fontSize: 13)),
+                for (final e in counts.entries)
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: chosen.contains(e.key),
+                    onChanged: (v) => setD(() {
+                      if (v == true) {
+                        chosen.add(e.key);
+                      } else {
+                        chosen.remove(e.key);
+                      }
+                    }),
+                    title: Text('${e.key}년  ${e.value}개'),
+                    subtitle: prov.countYear(e.key) > 0
+                        ? Text('기존 ${prov.countYear(e.key)}개 삭제')
+                        : null,
+                  ),
+                if (skipped > 0)
+                  Text('읽지 못한 항목 $skipped개는 건너뜁니다.',
+                      style: const TextStyle(fontSize: 13)),
+                const SizedBox(height: 8),
+                const Text(
+                    '고른 년도의 기존 일정(동기화·앱에서 추가·수정한 일정 포함)은 모두 지우고 파일 내용으로 바꿉니다.',
+                    style: TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('취소')),
+            TextButton(
+                onPressed: chosen.isEmpty ? null : () => Navigator.pop(ctx, true),
+                child: const Text('불러오기')),
           ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('취소')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('불러오기')),
-        ],
-      ),
+        );
+      }),
     );
-    if (ok != true) return;
-    final n = prov.applyImport(result);
-    toast('$n개 일정을 불러왔습니다.');
-    final firstYear = counts.keys.first;
+    if (ok != true || chosen.isEmpty) return;
+    final picked = events.where((e) => chosen.contains(e.startDate.year)).toList();
+    prov.replaceYears(chosen, picked, hasIcs ? 'ics' : 'csv');
+    toast('${picked.length}개 일정을 불러왔습니다.');
+    final firstYear = (chosen.toList()..sort()).first;
     if (_monthFor(_page).year != firstYear) _goTo(firstYear, 1);
   }
 
@@ -365,14 +406,15 @@ class _MonthScreenState extends State<MonthScreen> {
 
     return Scaffold(
       drawer: AppDrawer(
-        onImport: _importCsv,
+        onImport: _importFile,
         onSync: _syncGoogle,
         onChooseCalendars: _chooseCalendars,
       ),
       appBar: AppBar(
+        toolbarHeight: 50,
         leading: Builder(
           builder: (ctx) => IconButton(
-            icon: const Icon(Icons.menu, size: 28),
+            icon: const Icon(Icons.menu, size: 24),
             onPressed: () => Scaffold.of(ctx).openDrawer(),
           ),
         ),
@@ -385,15 +427,15 @@ class _MonthScreenState extends State<MonthScreen> {
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.5))
-                : const Icon(Icons.sync, size: 28),
+                : const Icon(Icons.sync, size: 23),
           ),
           IconButton(
-            icon: const Icon(Icons.edit_outlined, size: 26),
+            icon: const Icon(Icons.edit_outlined, size: 22),
             tooltip: '일정 추가',
             onPressed: () => openEventEditor(context, date: sel),
           ),
           IconButton(
-            icon: const Icon(Icons.search, size: 28),
+            icon: const Icon(Icons.search, size: 24),
             tooltip: '검색',
             onPressed: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const SearchScreen())),
@@ -404,16 +446,16 @@ class _MonthScreenState extends State<MonthScreen> {
               borderRadius: BorderRadius.circular(8),
               onTap: _goToday,
               child: Container(
-                width: 32,
-                height: 32,
+                width: 26,
+                height: 26,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  border: Border.all(color: colors.text, width: 2),
-                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: colors.text, width: 1.8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text('${now.day}',
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: colors.text)),
               ),
@@ -426,10 +468,10 @@ class _MonthScreenState extends State<MonthScreen> {
           GestureDetector(
             onTap: _pickMonth,
             child: Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 18),
+              padding: const EdgeInsets.only(top: 2, bottom: 12),
               child: Text(title,
                   style: TextStyle(
-                      fontSize: 34,
+                      fontSize: 26,
                       fontWeight: FontWeight.w800,
                       color: colors.text)),
             ),
@@ -437,7 +479,7 @@ class _MonthScreenState extends State<MonthScreen> {
           _WeekdayHeader(colors: colors),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: PageView.builder(
                 controller: _pc,
                 scrollDirection: Axis.vertical,
@@ -450,7 +492,7 @@ class _MonthScreenState extends State<MonthScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -459,12 +501,13 @@ class _MonthScreenState extends State<MonthScreen> {
                       focusNode: _quickFocus,
                       textInputAction: TextInputAction.done,
                       onSubmitted: _quickAdd,
-                      style: TextStyle(fontSize: 17, color: colors.text),
+                      style: TextStyle(fontSize: 15, color: colors.text),
                       decoration: InputDecoration(
                         hintText: '${sel.month}월 ${sel.day}일에 일정 추가',
-                        hintStyle: TextStyle(color: colors.sub, fontSize: 17),
+                        hintStyle: TextStyle(color: colors.sub, fontSize: 15),
+                        isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 22, vertical: 16),
+                            horizontal: 18, vertical: 13),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(32),
                           borderSide:
@@ -477,7 +520,7 @@ class _MonthScreenState extends State<MonthScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Material(
                     color: colors.fab,
                     shape: const CircleBorder(),
@@ -485,9 +528,9 @@ class _MonthScreenState extends State<MonthScreen> {
                       customBorder: const CircleBorder(),
                       onTap: () => openEventEditor(context, date: sel),
                       child: SizedBox(
-                        width: 64,
-                        height: 64,
-                        child: Icon(Icons.add, size: 36, color: colors.fabIcon),
+                        width: 52,
+                        height: 52,
+                        child: Icon(Icons.add, size: 30, color: colors.fabIcon),
                       ),
                     ),
                   ),
@@ -509,7 +552,7 @@ class _WeekdayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     const names = ['일', '월', '화', '수', '목', '금', '토'];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
       child: Row(
         children: List.generate(7, (i) {
           final c = i == 0
@@ -521,7 +564,7 @@ class _WeekdayHeader extends StatelessWidget {
             child: Center(
               child: Text(names[i],
                   style: TextStyle(
-                      fontSize: 14, color: c, fontWeight: FontWeight.w600)),
+                      fontSize: 12, color: c, fontWeight: FontWeight.w600)),
             ),
           );
         }),
@@ -583,7 +626,16 @@ class AppDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.upload_file),
               title: const Text('CSV 불러오기'),
-              subtitle: const Text('구글 캘린더 형식 CSV 파일'),
+              subtitle: const Text('구글 캘린더 형식 CSV (.csv, .txt)'),
+              onTap: () {
+                Navigator.pop(context);
+                onImport();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_note_outlined),
+              title: const Text('구글 캘린더 ICS 불러오기'),
+              subtitle: const Text('구글 캘린더 웹 → 설정 → 내보내기 파일 (.ics, .zip)'),
               onTap: () {
                 Navigator.pop(context);
                 onImport();
@@ -605,10 +657,12 @@ class AppDrawer extends StatelessWidget {
               ListTile(
                 leading: Icon(e.value.src == 'google'
                     ? Icons.sync
-                    : Icons.description_outlined),
+                    : e.value.src == 'ics'
+                        ? Icons.event_note_outlined
+                        : Icons.description_outlined),
                 title: Text('${e.key}년'),
                 subtitle: Text(
-                  '${e.value.src == 'google' ? '구글 동기화' : 'CSV'} · '
+                  '${e.value.src == 'google' ? '구글 동기화' : e.value.src == 'ics' ? 'ICS' : 'CSV'} · '
                   '${e.value.at.month}/${e.value.at.day} '
                   '${two(e.value.at.hour)}:${two(e.value.at.minute)} · '
                   '${prov.countYear(e.key)}개',
