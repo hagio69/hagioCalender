@@ -24,7 +24,11 @@ class HagioCalendarApp extends StatelessWidget {
     return MaterialApp(
       title: 'hagioCalender',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.system,
+      themeMode: switch (context.watch<CalendarProvider>().theme.brightness) {
+        null => ThemeMode.system,
+        Brightness.dark => ThemeMode.dark,
+        Brightness.light => ThemeMode.light,
+      },
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       locale: const Locale('ko', 'KR'),

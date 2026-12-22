@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
+import 'models/cal_theme.dart';
 import 'models/event.dart';
+import 'providers/calendar_provider.dart';
 
 /// 삼성 캘린더 느낌의 색상표 (다크/라이트)
 class CalColors {
@@ -8,7 +12,13 @@ class CalColors {
   final Color baseBg, baseText, holidayBg, holidayText, changedBg, changedText;
   final Color todayBg, todayText, select, pillBorder, fab, fabIcon;
 
+  /// 평일 / 토요일 / 일요일(공휴일 포함) 표시 방식
+  final DayStyle weekdayStyle, saturdayStyle, sundayStyle;
+
   const CalColors({
+    this.weekdayStyle = const DayStyle(Color(0xFFFFFFFF)),
+    this.saturdayStyle = const DayStyle(Color(0xFF5E8FF0)),
+    this.sundayStyle = const DayStyle(Color(0xFFF0605A)),
     required this.bg,
     required this.surface,
     required this.text,
@@ -74,8 +84,49 @@ class CalColors {
     fabIcon: Color(0xFF111111),
   );
 
-  static CalColors of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  static CalColors of(BuildContext context) {
+    final b = Theme.of(context).brightness;
+    final base = b == Brightness.dark ? dark : light;
+    CalTheme t;
+    try {
+      t = Provider.of<CalendarProvider>(context).theme.resolve(b);
+    } catch (_) {
+      return base;
+    }
+    return base.withDays(t.weekday, t.saturday, t.sunday);
+  }
+
+  CalColors withDays(DayStyle w, DayStyle sa, DayStyle su) => CalColors(
+        weekdayStyle: w,
+        saturdayStyle: sa,
+        sundayStyle: su,
+        bg: bg,
+        surface: surface,
+        text: text,
+        sub: sub,
+        divider: divider,
+        sunday: su.text,
+        saturday: sa.text,
+        baseBg: baseBg,
+        baseText: baseText,
+        holidayBg: holidayBg,
+        holidayText: holidayText,
+        changedBg: changedBg,
+        changedText: changedText,
+        todayBg: todayBg,
+        todayText: todayText,
+        select: select,
+        pillBorder: pillBorder,
+        fab: fab,
+        fabIcon: fabIcon,
+      );
+
+  /// 열(0=일 … 6=토)과 공휴일 여부로 그날의 표시 방식
+  DayStyle dayStyle(int col, {bool holiday = false}) {
+    if (col == 0 || holiday) return sundayStyle;
+    if (col == 6) return saturdayStyle;
+    return weekdayStyle;
+  }
 
   /// 일정 칩 (배경, 글자색)
   (Color, Color) chip(CalEvent e) {

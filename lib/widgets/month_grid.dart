@@ -161,19 +161,35 @@ class WeekRow extends StatelessWidget {
         final d = days[col];
         final inMonth = d.month == month;
         final isToday = sameDay(d, today);
-        Color numColor = colors.text;
-        if (col == 0 || Holidays.isHoliday(d)) {
-          numColor = colors.sunday;
-        } else if (col == 6) {
-          numColor = colors.saturday;
+        final ds = colors.dayStyle(col, holiday: Holidays.isHoliday(d));
+        if (ds.bg != null) {
+          // 요일별 칸 배경 (맨 뒤에 그림)
+          children.insert(
+            0,
+            Positioned(
+              left: col * cellW + 0.5,
+              top: 0.5,
+              width: cellW - 1,
+              height: h - 1,
+              child: Opacity(
+                opacity: inMonth ? 1 : 0.45,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: ds.bg,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+          );
         }
         Widget num = Text(
           '${d.day}',
           style: TextStyle(
             fontSize: 13,
             height: 1.2,
-            fontWeight: FontWeight.w600,
-            color: isToday ? colors.todayText : numColor,
+            fontWeight: ds.bold ? FontWeight.w800 : FontWeight.w500,
+            color: isToday ? colors.todayText : ds.text,
           ),
         );
         if (isToday) {

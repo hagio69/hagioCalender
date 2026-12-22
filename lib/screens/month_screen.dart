@@ -17,6 +17,7 @@ import '../widgets/month_grid.dart';
 import 'day_detail.dart';
 import 'event_edit_screen.dart';
 import 'search_screen.dart';
+import 'theme_screen.dart';
 
 class MonthScreen extends StatefulWidget {
   const MonthScreen({super.key});
@@ -555,16 +556,14 @@ class _WeekdayHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
       child: Row(
         children: List.generate(7, (i) {
-          final c = i == 0
-              ? colors.sunday
-              : i == 6
-                  ? colors.saturday
-                  : colors.sub;
+          final ds = colors.dayStyle(i);
           return Expanded(
             child: Center(
               child: Text(names[i],
                   style: TextStyle(
-                      fontSize: 12, color: c, fontWeight: FontWeight.w600)),
+                      fontSize: 12,
+                      color: i == 0 || i == 6 ? ds.text : ds.text.withValues(alpha: 0.7),
+                      fontWeight: ds.bold ? FontWeight.w800 : FontWeight.w600)),
             ),
           );
         }),
@@ -642,6 +641,16 @@ class AppDrawer extends StatelessWidget {
               },
             ),
             const Divider(),
+            ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('디자인 테마'),
+              subtitle: Text(prov.theme.name),
+              onTap: () {
+                final nav = Navigator.of(context);
+                nav.pop();
+                nav.push(MaterialPageRoute(builder: (_) => const ThemeScreen()));
+              },
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
               child: Row(

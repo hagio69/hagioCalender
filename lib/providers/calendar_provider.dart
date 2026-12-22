@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/cal_theme.dart';
 import '../models/event.dart';
 import '../services/csv_importer.dart';
 import '../services/holidays.dart';
@@ -22,6 +25,34 @@ class CalendarProvider extends ChangeNotifier {
   static const double minScale = 0.8;
   static const double maxScale = 1.4;
 
+  /// 디자인 테마
+  String themeId = 'system';
+  CalTheme customTheme = CalThemes.defaultCustom;
+
+  CalTheme get theme {
+    if (themeId == 'custom') return customTheme;
+    for (final t in CalThemes.presets) {
+      if (t.id == themeId) return t;
+    }
+    return CalThemes.system;
+  }
+
+  Future<void> setThemeId(String id) async {
+    themeId = id;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('theme_id', id);
+  }
+
+  Future<void> setCustomTheme(CalTheme t) async {
+    customTheme = t;
+    themeId = 'custom';
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('custom_theme', jsonEncode(t.toJson()));
+    await p.setString('theme_id', 'custom');
+  }
+
   Future<void> setTextScale(double v) async {
     textScale = (v.clamp(minScale, maxScale) * 100).round() / 100;
     notifyListeners();
@@ -34,6 +65,12 @@ class CalendarProvider extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       textScale = p.getDouble('text_scale') ?? 1.0;
+      themeId = p.getString('theme_id') ?? 'system';
+      final ct = p.getString('custom_theme');
+      if (ct != null) {
+        customTheme = CalTheme.customFromJson(
+            jsonDecode(ct) as Map<String, dynamic>);
+      }
     } catch (_) {}
     final data = await _storage.load();
     _events = data.events;

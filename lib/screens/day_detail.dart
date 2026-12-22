@@ -73,12 +73,8 @@ class _DayCard extends StatelessWidget {
     final colors = CalColors.of(context);
     final prov = context.watch<CalendarProvider>();
     final events = prov.eventsOn(day);
-    final wd = day.weekday % 7;
-    final dayColor = (wd == 0 || Holidays.isHoliday(day))
-        ? colors.sunday
-        : wd == 6
-            ? colors.saturday
-            : colors.text;
+    final ds = colors.dayStyle(day.weekday % 7, holiday: Holidays.isHoliday(day));
+    final dayColor = ds.text;
 
     return Container(
       decoration: BoxDecoration(
