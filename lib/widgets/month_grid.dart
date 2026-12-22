@@ -69,8 +69,6 @@ class WeekRow extends StatelessWidget {
     required this.onDayTap,
   });
 
-  static const double headerH = 22;
-  static const double laneH = 15.5;
 
   /// 하루에 보이는 최대 줄 수 (넘치면 마지막 줄에 +N)
   static const int maxVisible = 6;
@@ -85,9 +83,17 @@ class WeekRow extends StatelessWidget {
       final w = c.maxWidth;
       final h = c.maxHeight;
       final cellW = w / 7;
-      var maxLanes = ((h - headerH - 1) / laneH).floor();
+      // 글씨 크기에 맞춰 날짜 영역과 일정 한 줄 높이를 정하고,
+      // 남는 높이를 6줄에 나눠 채운다.
+      final scale = provider.textScale;
+      final headerH = 13 * scale * 1.2 + 3.5;
+      final minLane = 11 * scale * 1.15 + 1.8;
+      final avail = h - headerH - 2;
+      var maxLanes = (avail / minLane).floor();
       if (maxLanes > maxVisible) maxLanes = maxVisible;
       if (maxLanes < 0) maxLanes = 0;
+      var laneH = maxLanes > 0 ? avail / maxLanes : minLane;
+      if (laneH > minLane * 1.4) laneH = minLane * 1.4;
 
       // 1) 이번 주에 걸친 일정 모으기
       final segMap = <String, _Seg>{};
@@ -182,9 +188,9 @@ class WeekRow extends StatelessWidget {
         }
         children.add(Positioned(
           left: col * cellW,
-          top: 2,
+          top: 1.5,
           width: cellW,
-          height: headerH - 3,
+          height: headerH - 2,
           child: Opacity(
             opacity: inMonth ? 1 : 0.4,
             child: Center(child: num),

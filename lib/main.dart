@@ -34,6 +34,15 @@ class HagioCalendarApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      // 휴대폰 글꼴 크기 대신 앱 안의 글씨 크기 설정을 사용
+      builder: (context, child) {
+        final scale = context.watch<CalendarProvider>().textScale;
+        return MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        );
+      },
       home: const MonthScreen(),
     );
   }

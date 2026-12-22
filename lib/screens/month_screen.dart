@@ -468,10 +468,10 @@ class _MonthScreenState extends State<MonthScreen> {
           GestureDetector(
             onTap: _pickMonth,
             child: Padding(
-              padding: const EdgeInsets.only(top: 2, bottom: 12),
+              padding: const EdgeInsets.only(top: 0, bottom: 8),
               child: Text(title,
                   style: TextStyle(
-                      fontSize: 26,
+                      fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: colors.text)),
             ),
@@ -507,7 +507,7 @@ class _MonthScreenState extends State<MonthScreen> {
                         hintStyle: TextStyle(color: colors.sub, fontSize: 15),
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 13),
+                            horizontal: 18, vertical: 11),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(32),
                           borderSide:
@@ -528,9 +528,9 @@ class _MonthScreenState extends State<MonthScreen> {
                       customBorder: const CircleBorder(),
                       onTap: () => openEventEditor(context, date: sel),
                       child: SizedBox(
-                        width: 52,
-                        height: 52,
-                        child: Icon(Icons.add, size: 30, color: colors.fabIcon),
+                        width: 46,
+                        height: 46,
+                        child: Icon(Icons.add, size: 28, color: colors.fabIcon),
                       ),
                     ),
                   ),
@@ -640,6 +640,55 @@ class AppDrawer extends StatelessWidget {
                 Navigator.pop(context);
                 onImport();
               },
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Row(
+                children: [
+                  const Icon(Icons.format_size, size: 22),
+                  const SizedBox(width: 16),
+                  const Expanded(child: Text('글씨 크기')),
+                  Text('${(prov.textScale * 100).round()}%',
+                      style: TextStyle(color: colors.sub)),
+                  TextButton(
+                    onPressed: () => prov.setTextScale(1.0),
+                    child: const Text('기본'),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: '작게',
+                    icon: const Icon(Icons.text_decrease),
+                    onPressed: () => prov.setTextScale(prov.textScale - 0.05),
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: prov.textScale,
+                      min: CalendarProvider.minScale,
+                      max: CalendarProvider.maxScale,
+                      divisions: 12,
+                      label: '${(prov.textScale * 100).round()}%',
+                      onChanged: prov.setTextScale,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '크게',
+                    icon: const Icon(Icons.text_increase),
+                    onPressed: () => prov.setTextScale(prov.textScale + 0.05),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('글씨를 키우면 하루에 보이는 일정 줄 수가 줄 수 있어요.',
+                  style: TextStyle(fontSize: 12, color: colors.sub)),
             ),
             const Divider(),
             Padding(

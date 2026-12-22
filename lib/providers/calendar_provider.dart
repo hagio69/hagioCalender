@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/event.dart';
 import '../services/csv_importer.dart';
@@ -15,9 +16,25 @@ class CalendarProvider extends ChangeNotifier {
   final Map<int, List<CalEvent>> _byDay = {};
 
   bool loaded = false;
+
+  /// 앱 전체 글씨 크기 배율 (휴대폰 글꼴 크기 설정 대신 사용)
+  double textScale = 1.0;
+  static const double minScale = 0.8;
+  static const double maxScale = 1.4;
+
+  Future<void> setTextScale(double v) async {
+    textScale = (v.clamp(minScale, maxScale) * 100).round() / 100;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setDouble('text_scale', textScale);
+  }
   DateTime selected = dateOnly(DateTime.now());
 
   Future<void> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      textScale = p.getDouble('text_scale') ?? 1.0;
+    } catch (_) {}
     final data = await _storage.load();
     _events = data.events;
     _years = data.years;
