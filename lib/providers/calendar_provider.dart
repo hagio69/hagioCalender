@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart' show Brightness;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,55 +22,82 @@ class CalendarProvider extends ChangeNotifier {
   bool loaded = false;
 
   /// 앱 전체 글씨 크기 배율 (휴대폰 글꼴 크기 설정 대신 사용)
-  double textScale = 1.0;
-  static const double minScale = 0.8;
-  static const double maxScale = 1.4;
+  double textScale = defaultScale;
+  static const double defaultScale = 0.85;
+  static const double minScale = 0.6;
+  static const double maxScale = 1.3;
 
-  /// 디자인 테마
-  String themeId = 'system';
-  CalTheme customTheme = CalThemes.defaultCustom;
+  /// 디자인 테마: 바탕(다크/라이트) + 테마 색상
+  Brightness mode = Brightness.dark;
+  String themeId = 'basic';
+  ThemeVariant? _custom;
 
-  CalTheme get theme {
-    if (themeId == 'custom') return customTheme;
-    for (final t in CalThemes.presets) {
-      if (t.id == themeId) return t;
+  bool get isCustom => themeId == 'custom';
+
+  String get themeLabel => isCustom ? '사용자 정의' : CalThemes.byId(themeId).name;
+
+  ThemeVariant get customVariant =>
+      _custom ?? CalThemes.defaultCustom(mode);
+
+  /// 지금 바탕에서 쓸 테마 색
+  ThemeVariant variantFor(Brightness b) {
+    if (isCustom) {
+      final chip = CalThemes.basic.variant(b);
+      final c = customVariant;
+      return ThemeVariant(
+        weekday: c.weekday,
+        saturday: c.saturday,
+        sunday: c.sunday,
+        chipBg: chip.chipBg,
+        chipText: chip.chipText,
+      );
     }
-    return CalThemes.system;
+    return CalThemes.byId(themeId).variant(b);
+  }
+
+  Future<void> setMode(Brightness b) async {
+    mode = b;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('theme_mode', b == Brightness.dark ? 'dark' : 'light');
   }
 
   Future<void> setThemeId(String id) async {
     themeId = id;
     notifyListeners();
     final p = await SharedPreferences.getInstance();
-    await p.setString('theme_id', id);
+    await p.setString('theme_color', id);
   }
 
-  Future<void> setCustomTheme(CalTheme t) async {
-    customTheme = t;
+  Future<void> setCustom(ThemeVariant v) async {
+    _custom = v;
     themeId = 'custom';
     notifyListeners();
     final p = await SharedPreferences.getInstance();
-    await p.setString('custom_theme', jsonEncode(t.toJson()));
-    await p.setString('theme_id', 'custom');
+    await p.setString('custom_days', jsonEncode(v.toJson()));
+    await p.setString('theme_color', 'custom');
   }
 
   Future<void> setTextScale(double v) async {
     textScale = (v.clamp(minScale, maxScale) * 100).round() / 100;
     notifyListeners();
     final p = await SharedPreferences.getInstance();
-    await p.setDouble('text_scale', textScale);
+    await p.setDouble('text_scale_v2', textScale);
   }
   DateTime selected = dateOnly(DateTime.now());
 
   Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      textScale = p.getDouble('text_scale') ?? 1.0;
-      themeId = p.getString('theme_id') ?? 'system';
-      final ct = p.getString('custom_theme');
-      if (ct != null) {
-        customTheme = CalTheme.customFromJson(
-            jsonDecode(ct) as Map<String, dynamic>);
+      textScale = p.getDouble('text_scale_v2') ?? defaultScale;
+      mode = p.getString('theme_mode') == 'light'
+          ? Brightness.light
+          : Brightness.dark;
+      themeId = p.getString('theme_color') ?? 'basic';
+      final cd = p.getString('custom_days');
+      if (cd != null) {
+        _custom = ThemeVariant.customFromJson(
+            jsonDecode(cd) as Map<String, dynamic>, CalThemes.basic.dark);
       }
     } catch (_) {}
     final data = await _storage.load();

@@ -91,6 +91,10 @@ class _MonthScreenState extends State<MonthScreen> {
     ));
     _quick.clear();
     _quickFocus.unfocus();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('${prov.selected.month}월 ${prov.selected.day}일에 "$title" 일정을 추가했습니다.'),
+      duration: const Duration(seconds: 2),
+    ));
   }
 
   // ───────── 파일 불러오기 (CSV·TXT·ICS·ZIP) ─────────
@@ -481,12 +485,21 @@ class _MonthScreenState extends State<MonthScreen> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: PageView.builder(
+              // 위아래: 월 이동 / 좌우: 연 이동
+              child: GestureDetector(
+                onHorizontalDragEnd: (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  if (v.abs() < 250) return;
+                  final m = _monthFor(_page);
+                  _goTo(m.year + (v < 0 ? 1 : -1), m.month);
+                },
+                child: PageView.builder(
                 controller: _pc,
                 scrollDirection: Axis.vertical,
                 onPageChanged: (p) => setState(() => _page = p),
                 itemBuilder: (_, p) =>
                     MonthGrid(month: _monthFor(p), onDayTap: _onDayTap),
+                ),
               ),
             ),
           ),
@@ -527,7 +540,15 @@ class _MonthScreenState extends State<MonthScreen> {
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: () => openEventEditor(context, date: sel),
+                      // 입력칸에 내용이 있으면 바로 그날 일정으로 추가,
+                      // 비어 있으면 자세히 추가 화면
+                      onTap: () {
+                        if (_quick.text.trim().isNotEmpty) {
+                          _quickAdd(_quick.text);
+                        } else {
+                          openEventEditor(context, date: sel);
+                        }
+                      },
                       child: SizedBox(
                         width: 46,
                         height: 46,
@@ -644,7 +665,7 @@ class AppDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.palette_outlined),
               title: const Text('디자인 테마'),
-              subtitle: Text(prov.theme.name),
+              subtitle: Text('${prov.mode == Brightness.dark ? '다크' : '라이트'} · ${prov.themeLabel}'),
               onTap: () {
                 final nav = Navigator.of(context);
                 nav.pop();
@@ -661,7 +682,7 @@ class AppDrawer extends StatelessWidget {
                   Text('${(prov.textScale * 100).round()}%',
                       style: TextStyle(color: colors.sub)),
                   TextButton(
-                    onPressed: () => prov.setTextScale(1.0),
+                    onPressed: () => prov.setTextScale(CalendarProvider.defaultScale),
                     child: const Text('기본'),
                   ),
                 ],
@@ -681,7 +702,7 @@ class AppDrawer extends StatelessWidget {
                       value: prov.textScale,
                       min: CalendarProvider.minScale,
                       max: CalendarProvider.maxScale,
-                      divisions: 12,
+                      divisions: 14,
                       label: '${(prov.textScale * 100).round()}%',
                       onChanged: prov.setTextScale,
                     ),

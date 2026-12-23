@@ -87,16 +87,19 @@ class CalColors {
   static CalColors of(BuildContext context) {
     final b = Theme.of(context).brightness;
     final base = b == Brightness.dark ? dark : light;
-    CalTheme t;
+    ThemeVariant v;
     try {
-      t = Provider.of<CalendarProvider>(context).theme.resolve(b);
+      v = Provider.of<CalendarProvider>(context).variantFor(b);
     } catch (_) {
       return base;
     }
-    return base.withDays(t.weekday, t.saturday, t.sunday);
+    return base.withDays(v.weekday, v.saturday, v.sunday,
+        chipBg: v.chipBg, chipText: v.chipText);
   }
 
-  CalColors withDays(DayStyle w, DayStyle sa, DayStyle su) => CalColors(
+  CalColors withDays(DayStyle w, DayStyle sa, DayStyle su,
+          {Color? chipBg, Color? chipText}) =>
+      CalColors(
         weekdayStyle: w,
         saturdayStyle: sa,
         sundayStyle: su,
@@ -107,8 +110,8 @@ class CalColors {
         divider: divider,
         sunday: su.text,
         saturday: sa.text,
-        baseBg: baseBg,
-        baseText: baseText,
+        baseBg: chipBg ?? baseBg,
+        baseText: chipText ?? baseText,
         holidayBg: holidayBg,
         holidayText: holidayText,
         changedBg: changedBg,

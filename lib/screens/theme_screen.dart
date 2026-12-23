@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cal_theme.dart';
 import '../providers/calendar_provider.dart';
 import '../theme.dart';
 
-/// 디자인 테마 선택 + 사용자 정의 테마 편집
+/// 디자인 테마: 바탕(다크/라이트) + 테마 색상 + 사용자 정의
 class ThemeScreen extends StatelessWidget {
   const ThemeScreen({super.key});
 
@@ -13,148 +14,217 @@ class ThemeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final prov = context.watch<CalendarProvider>();
     final colors = CalColors.of(context);
-    final platform = MediaQuery.of(context).platformBrightness;
+    final b = prov.mode;
 
     return Scaffold(
       appBar: AppBar(title: const Text('디자인 테마')),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          _sectionTitle('테마 선택', colors),
-          for (final t in CalThemes.presets)
-            _ThemeTile(
-              theme: t,
-              resolved: t.resolve(platform),
-              selected: prov.themeId == t.id,
-              onTap: () => prov.setThemeId(t.id),
+          _title('바탕', colors),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: SegmentedButton<Brightness>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                    value: Brightness.dark,
+                    icon: Icon(Icons.dark_mode_outlined),
+                    label: Text('다크')),
+                ButtonSegment(
+                    value: Brightness.light,
+                    icon: Icon(Icons.light_mode_outlined),
+                    label: Text('라이트')),
+              ],
+              selected: {b},
+              onSelectionChanged: (v) => prov.setMode(v.first),
             ),
-          _ThemeTile(
-            theme: prov.customTheme,
-            resolved: prov.customTheme,
-            selected: prov.themeId == 'custom',
-            onTap: () => prov.setThemeId('custom'),
           ),
-          const Divider(height: 32),
-          _sectionTitle('사용자 정의 테마 만들기', colors),
+          _title('테마 색상', colors),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.55,
+              children: [
+                for (final p in CalThemes.presets)
+                  _ThemeCard(
+                    name: p.name,
+                    variant: p.variant(b),
+                    brightness: b,
+                    selected: prov.themeId == p.id,
+                    onTap: () => prov.setThemeId(p.id),
+                  ),
+                _ThemeCard(
+                  name: '사용자 정의',
+                  variant: prov.variantFor(b),
+                  previewOverride: prov.customVariant,
+                  brightness: b,
+                  selected: prov.isCustom,
+                  onTap: () => prov.setCustom(prov.customVariant),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 36),
+          _title('사용자 정의 테마', colors),
           const _CustomEditor(),
         ],
       ),
     );
   }
 
-  static Widget _sectionTitle(String t, CalColors c) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+  static Widget _title(String t, CalColors c) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
         child: Text(t,
             style: TextStyle(
                 fontSize: 13, color: c.sub, fontWeight: FontWeight.w700)),
       );
 }
 
-/// 일~토 한 줄 미리보기
+/// 일~토 한 줄 + 일정 칩 미리보기
 class WeekPreview extends StatelessWidget {
-  final CalTheme theme;
-  const WeekPreview({super.key, required this.theme});
+  final ThemeVariant variant;
+  final Brightness brightness;
+  final bool showChip;
+  const WeekPreview({
+    super.key,
+    required this.variant,
+    required this.brightness,
+    this.showChip = true,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final dark = theme.brightness == Brightness.dark;
-    final bg = dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
     const names = ['일', '월', '화', '수', '목', '금', '토'];
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-            color: dark ? const Color(0xFF333333) : const Color(0xFFDDDDDD)),
-      ),
-      child: Row(
-        children: List.generate(7, (i) {
-          final ds = i == 0
-              ? theme.sunday
-              : i == 6
-                  ? theme.saturday
-                  : theme.weekday;
-          return Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 1.5),
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                color: ds.bg,
-                borderRadius: BorderRadius.circular(5),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: List.generate(7, (i) {
+            final ds = i == 0
+                ? variant.sunday
+                : i == 6
+                    ? variant.saturday
+                    : variant.weekday;
+            final w = ds.bold ? FontWeight.w800 : FontWeight.w500;
+            return Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 1),
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  color: ds.bg,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Column(
+                  children: [
+                    Text(names[i],
+                        style: TextStyle(
+                            fontSize: 10, color: ds.text, fontWeight: w)),
+                    Text('${20 + i}',
+                        style: TextStyle(
+                            fontSize: 13, color: ds.text, fontWeight: w)),
+                  ],
+                ),
               ),
-              child: Column(
-                children: [
-                  Text(names[i],
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: ds.text,
-                          fontWeight:
-                              ds.bold ? FontWeight.w800 : FontWeight.w500)),
-                  Text('${20 + i}',
-                      style: TextStyle(
-                          fontSize: 15,
-                          color: ds.text,
-                          fontWeight:
-                              ds.bold ? FontWeight.w800 : FontWeight.w500)),
-                ],
-              ),
+            );
+          }),
+        ),
+        if (showChip) ...[
+          const SizedBox(height: 5),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: variant.chipBg,
+              borderRadius: BorderRadius.circular(3),
             ),
-          );
-        }),
-      ),
+            child: Text('일정',
+                style: TextStyle(fontSize: 10, color: variant.chipText)),
+          ),
+        ],
+      ],
     );
   }
 }
 
-class _ThemeTile extends StatelessWidget {
-  final CalTheme theme;
-  final CalTheme resolved;
+class _ThemeCard extends StatelessWidget {
+  final String name;
+  final ThemeVariant variant;
+  final ThemeVariant? previewOverride;
+  final Brightness brightness;
   final bool selected;
   final VoidCallback onTap;
-  const _ThemeTile({
-    required this.theme,
-    required this.resolved,
+  const _ThemeCard({
+    required this.name,
+    required this.variant,
+    required this.brightness,
     required this.selected,
     required this.onTap,
+    this.previewOverride,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = CalColors.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 20, 8),
-        child: Row(
-          children: [
-            Icon(
-              selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: selected ? colors.text : colors.sub,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final dark = brightness == Brightness.dark;
+    final v = previewOverride == null
+        ? variant
+        : ThemeVariant(
+            weekday: previewOverride!.weekday,
+            saturday: previewOverride!.saturday,
+            sunday: previewOverride!.sunday,
+            chipBg: variant.chipBg,
+            chipText: variant.chipText,
+          );
+    return Material(
+      color: dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected ? colors.text : colors.divider,
+          width: selected ? 2.5 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Text(theme.name,
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500)),
-                  const SizedBox(height: 6),
-                  WeekPreview(theme: resolved),
+                  Expanded(
+                    child: Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: dark ? Colors.white : Colors.black)),
+                  ),
+                  if (selected)
+                    Icon(Icons.check_circle,
+                        size: 16, color: dark ? Colors.white : Colors.black),
                 ],
               ),
-            ),
-          ],
+              const Spacer(),
+              WeekPreview(variant: v, brightness: brightness),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 사용자 정의 테마 편집: 평일·토요일·일요일의 글씨색, 굵기, 배경색
+/// 사용자 정의: 평일·토요일·일요일의 글씨색, 굵기, 배경색
 class _CustomEditor extends StatelessWidget {
   const _CustomEditor();
 
@@ -162,11 +232,12 @@ class _CustomEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final prov = context.watch<CalendarProvider>();
     final colors = CalColors.of(context);
-    final t = prov.customTheme;
+    final t = prov.customVariant;
 
-    void save(CalTheme n) => prov.setCustomTheme(n);
+    void save(ThemeVariant n) => prov.setCustom(n);
 
-    Widget dayEditor(String label, DayStyle ds, CalTheme Function(DayStyle) apply) {
+    Widget dayEditor(
+        String label, DayStyle ds, ThemeVariant Function(DayStyle) apply) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
         child: Column(
@@ -174,17 +245,19 @@ class _CustomEditor extends StatelessWidget {
           children: [
             Text(label,
                 style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Row(
               children: [
-                const SizedBox(width: 72, child: Text('글씨색')),
+                const SizedBox(width: 64, child: Text('글씨색')),
                 _Swatch(
                   color: ds.text,
                   onTap: () async {
                     final c = await pickColor(context, '$label 글씨색', ds.text,
                         allowNone: false);
-                    if (c != null) save(apply(ds.copyWith(text: c.color)));
+                    if (c != null && c.color != null) {
+                      save(apply(ds.copyWith(text: c.color)));
+                    }
                   },
                 ),
                 const Spacer(),
@@ -206,7 +279,7 @@ class _CustomEditor extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                const SizedBox(width: 72, child: Text('배경색')),
+                const SizedBox(width: 64, child: Text('배경색')),
                 _Swatch(
                   color: ds.bg,
                   onTap: () async {
@@ -219,8 +292,8 @@ class _CustomEditor extends StatelessWidget {
                   },
                 ),
                 const SizedBox(width: 10),
-                Text(ds.bg == null ? '없음' : '',
-                    style: TextStyle(color: colors.sub)),
+                Text(ds.bg == null ? '없음' : _hex(ds.bg!),
+                    style: TextStyle(color: colors.sub, fontSize: 13)),
               ],
             ),
           ],
@@ -233,70 +306,44 @@ class _CustomEditor extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: WeekPreview(theme: t),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          child: Row(
-            children: [
-              const SizedBox(width: 72, child: Text('바탕')),
-              SegmentedButton<Brightness>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: Brightness.dark, label: Text('다크')),
-                  ButtonSegment(value: Brightness.light, label: Text('라이트')),
-                ],
-                selected: {t.brightness ?? Brightness.dark},
-                onSelectionChanged: (v) => save(t.copyWith(brightness: v.first)),
-              ),
-            ],
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: colors.bg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: colors.divider),
+            ),
+            child: WeekPreview(
+                variant: prov.variantFor(prov.mode), brightness: prov.mode),
           ),
         ),
+        if (!prov.isCustom)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Text('아래에서 바꾸면 "사용자 정의" 테마로 바뀝니다.',
+                style: TextStyle(fontSize: 12, color: colors.sub)),
+          ),
         dayEditor('평일', t.weekday, (d) => t.copyWith(weekday: d)),
         dayEditor('토요일', t.saturday, (d) => t.copyWith(saturday: d)),
         dayEditor('일요일 · 공휴일', t.sunday, (d) => t.copyWith(sunday: d)),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => save(CalThemes.samsungDark.copyWith()
-                      ._asCustom()),
-                  child: const Text('다크 기본값으로'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => save(CalThemes.samsungLight.copyWith()
-                      ._asCustom()),
-                  child: const Text('라이트 기본값으로'),
-                ),
-              ),
-            ],
+          child: OutlinedButton(
+            onPressed: () => save(prov.isCustom
+                ? CalThemes.defaultCustom(prov.mode)
+                : prov.variantFor(prov.mode)),
+            child: Text(prov.isCustom
+                ? '${prov.mode == Brightness.dark ? '다크' : '라이트'} 기본값으로 되돌리기'
+                : '지금 테마를 사용자 정의로 복사'),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-          child: Text('바꾸면 바로 "사용자 정의" 테마가 적용됩니다.',
-              style: TextStyle(fontSize: 12, color: colors.sub)),
         ),
       ],
     );
   }
 }
 
-extension on CalTheme {
-  CalTheme _asCustom() => CalTheme(
-        id: 'custom',
-        name: '사용자 정의',
-        brightness: brightness,
-        weekday: weekday,
-        saturday: saturday,
-        sunday: sunday,
-      );
-}
+String _hex(Color c) =>
+    '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
 class _Swatch extends StatelessWidget {
   final Color? color;
@@ -342,23 +389,38 @@ const List<Color> _palette = [
   Color(0xFFCE93D8), Color(0xFFF3E5F5), Color(0xFF00897B), Color(0xFF2E1212),
 ];
 
+/// 기본 색 32가지 + 직접 고르기(RGB)
 Future<PickedColor?> pickColor(BuildContext context, String title, Color? current,
-    {required bool allowNone}) {
-  return showDialog<PickedColor>(
+    {required bool allowNone}) async {
+  final r = await showDialog<Object>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
       content: SizedBox(
         width: double.maxFinite,
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            if (allowNone)
-              _paletteItem(ctx, null, current == null),
-            for (final c in _palette)
-              _paletteItem(ctx, c, current?.toARGB32() == c.toARGB32()),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  if (allowNone) _paletteItem(ctx, null, current == null),
+                  for (final c in _palette)
+                    _paletteItem(
+                        ctx, c, current?.toARGB32() == c.toARGB32()),
+                ],
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, 'rgb'),
+                icon: const Icon(Icons.tune),
+                label: const Text('직접 고르기 (RGB)'),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -367,12 +429,22 @@ Future<PickedColor?> pickColor(BuildContext context, String title, Color? curren
       ],
     ),
   );
+  if (r is PickedColor) return r;
+  if (r == 'rgb' && context.mounted) {
+    final c = await showDialog<Color>(
+      context: context,
+      builder: (_) => _RgbDialog(
+          initial: current ?? const Color(0xFF5E8FF0), title: title),
+    );
+    return c == null ? null : PickedColor(c);
+  }
+  return null;
 }
 
 Widget _paletteItem(BuildContext ctx, Color? c, bool selected) {
   return Semantics(
     button: true,
-    label: c == null ? '없음' : '색 선택',
+    label: c == null ? '없음' : _hex(c),
     child: InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () => Navigator.pop(ctx, PickedColor(c)),
@@ -391,4 +463,128 @@ Widget _paletteItem(BuildContext ctx, Color? c, bool selected) {
       ),
     ),
   );
+}
+
+/// R·G·B 슬라이더 + #RRGGBB 입력
+class _RgbDialog extends StatefulWidget {
+  final Color initial;
+  final String title;
+  const _RgbDialog({required this.initial, required this.title});
+
+  @override
+  State<_RgbDialog> createState() => _RgbDialogState();
+}
+
+class _RgbDialogState extends State<_RgbDialog> {
+  late int _r, _g, _b;
+  late final TextEditingController _hexCtl;
+
+  @override
+  void initState() {
+    super.initState();
+    final v = widget.initial.toARGB32();
+    _r = (v >> 16) & 0xFF;
+    _g = (v >> 8) & 0xFF;
+    _b = v & 0xFF;
+    _hexCtl = TextEditingController(text: _hexStr());
+  }
+
+  @override
+  void dispose() {
+    _hexCtl.dispose();
+    super.dispose();
+  }
+
+  Color get _color => Color.fromARGB(255, _r, _g, _b);
+
+  String _hexStr() => [_r, _g, _b]
+      .map((x) => x.toRadixString(16).padLeft(2, '0'))
+      .join()
+      .toUpperCase();
+
+  void _syncHex() => _hexCtl.text = _hexStr();
+
+  void _fromHex(String s) {
+    s = s.replaceAll('#', '').trim();
+    if (s.length != 6) return;
+    final v = int.tryParse(s, radix: 16);
+    if (v == null) return;
+    setState(() {
+      _r = (v >> 16) & 0xFF;
+      _g = (v >> 8) & 0xFF;
+      _b = v & 0xFF;
+    });
+  }
+
+  Widget _slider(String label, int value, Color tint, ValueChanged<int> on) {
+    return Row(
+      children: [
+        SizedBox(
+            width: 18,
+            child: Text(label,
+                style: TextStyle(fontWeight: FontWeight.w800, color: tint))),
+        Expanded(
+          child: Slider(
+            value: value.toDouble(),
+            min: 0,
+            max: 255,
+            divisions: 255,
+            activeColor: tint,
+            label: '$value',
+            onChanged: (v) {
+              setState(() => on(v.round()));
+              _syncHex();
+            },
+          ),
+        ),
+        SizedBox(
+            width: 34,
+            child: Text('$value', textAlign: TextAlign.right)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: 56,
+            decoration: BoxDecoration(
+              color: _color,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.grey),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _slider('R', _r, Colors.red, (v) => _r = v),
+          _slider('G', _g, Colors.green, (v) => _g = v),
+          _slider('B', _b, Colors.blue, (v) => _b = v),
+          TextField(
+            controller: _hexCtl,
+            maxLength: 7,
+            decoration: const InputDecoration(
+              prefixText: '#',
+              labelText: '색 코드 (RRGGBB)',
+              counterText: '',
+            ),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F#]')),
+            ],
+            onChanged: _fromHex,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context), child: const Text('취소')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, _color),
+            child: const Text('확인')),
+      ],
+    );
+  }
 }

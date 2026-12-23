@@ -27,136 +27,170 @@ class DayStyle {
       );
 }
 
-/// 디자인 테마
-class CalTheme {
-  final String id;
-  final String name;
-
-  /// null = 휴대폰 설정(다크/라이트)을 따라감
-  final Brightness? brightness;
+/// 다크 또는 라이트 바탕에서의 테마 색
+class ThemeVariant {
   final DayStyle weekday;
   final DayStyle saturday;
   final DayStyle sunday;
 
-  const CalTheme({
-    required this.id,
-    required this.name,
-    required this.brightness,
+  /// 기본 일정(CSV·ICS·동기화) 칩 색
+  final Color chipBg;
+  final Color chipText;
+
+  const ThemeVariant({
     required this.weekday,
     required this.saturday,
     required this.sunday,
+    required this.chipBg,
+    required this.chipText,
   });
 
-  CalTheme copyWith({
-    Brightness? brightness,
-    DayStyle? weekday,
-    DayStyle? saturday,
-    DayStyle? sunday,
-  }) =>
-      CalTheme(
-        id: id,
-        name: name,
-        brightness: brightness ?? this.brightness,
+  ThemeVariant copyWith({DayStyle? weekday, DayStyle? saturday, DayStyle? sunday}) =>
+      ThemeVariant(
         weekday: weekday ?? this.weekday,
         saturday: saturday ?? this.saturday,
         sunday: sunday ?? this.sunday,
+        chipBg: chipBg,
+        chipText: chipText,
       );
 
-  /// 실제로 쓸 테마 (시스템 테마는 다크/라이트 기본 테마로 바뀜)
-  CalTheme resolve(Brightness platform) {
-    if (id != 'system') return this;
-    return platform == Brightness.dark ? CalThemes.samsungDark : CalThemes.samsungLight;
-  }
-
   Map<String, dynamic> toJson() => {
-        'br': brightness == null
-            ? null
-            : (brightness == Brightness.dark ? 'dark' : 'light'),
         'w': weekday.toJson(),
         'sa': saturday.toJson(),
         'su': sunday.toJson(),
       };
 
-  factory CalTheme.customFromJson(Map<String, dynamic> j) => CalTheme(
-        id: 'custom',
-        name: '사용자 정의',
-        brightness: j['br'] == 'light' ? Brightness.light : Brightness.dark,
+  /// 사용자 정의 테마 (칩 색은 기본 테마 것을 씀)
+  factory ThemeVariant.customFromJson(Map<String, dynamic> j, ThemeVariant chipFrom) =>
+      ThemeVariant(
         weekday: DayStyle.fromJson(j['w'] as Map<String, dynamic>),
         saturday: DayStyle.fromJson(j['sa'] as Map<String, dynamic>),
         sunday: DayStyle.fromJson(j['su'] as Map<String, dynamic>),
+        chipBg: chipFrom.chipBg,
+        chipText: chipFrom.chipText,
       );
 }
 
+/// 테마 색상 (다크·라이트 두 가지 버전)
+class ThemePreset {
+  final String id;
+  final String name;
+  final ThemeVariant dark;
+  final ThemeVariant light;
+
+  const ThemePreset(this.id, this.name, this.dark, this.light);
+
+  ThemeVariant variant(Brightness b) => b == Brightness.dark ? dark : light;
+
+  /// 간단히 만드는 도우미
+  /// [tint] true면 토·일 칸에 옅은 배경색
+  factory ThemePreset.make(
+    String id,
+    String name, {
+    required int satDark,
+    required int sunDark,
+    required int chipDarkBg,
+    required int chipDarkText,
+    required int satLight,
+    required int sunLight,
+    required int chipLightBg,
+    required int chipLightText,
+    bool tint = false,
+    bool boldWeekend = false,
+    int weekdayDark = 0xFFFFFFFF,
+    int weekdayLight = 0xFF111111,
+  }) {
+    DayStyle ds(int c, double a) => DayStyle(
+          Color(c),
+          bold: boldWeekend,
+          bg: tint ? Color(c).withValues(alpha: a) : null,
+        );
+    return ThemePreset(
+      id,
+      name,
+      ThemeVariant(
+        weekday: DayStyle(Color(weekdayDark)),
+        saturday: ds(satDark, 0.16),
+        sunday: ds(sunDark, 0.16),
+        chipBg: Color(chipDarkBg),
+        chipText: Color(chipDarkText),
+      ),
+      ThemeVariant(
+        weekday: DayStyle(Color(weekdayLight)),
+        saturday: ds(satLight, 0.08),
+        sunday: ds(sunLight, 0.08),
+        chipBg: Color(chipLightBg),
+        chipText: Color(chipLightText),
+      ),
+    );
+  }
+}
+
 class CalThemes {
-  static const system = CalTheme(
-    id: 'system',
-    name: '자동 (휴대폰 설정)',
-    brightness: null,
-    weekday: DayStyle(Color(0xFFFFFFFF)),
-    saturday: DayStyle(Color(0xFF5E8FF0)),
-    sunday: DayStyle(Color(0xFFF0605A)),
-  );
+  static final ThemePreset basic = ThemePreset.make('basic', '기본 (삼성)',
+      satDark: 0xFF5E8FF0, sunDark: 0xFFF0605A,
+      chipDarkBg: 0xFF3B5A20, chipDarkText: 0xFFE6EED9,
+      satLight: 0xFF1E6FE0, sunLight: 0xFFE53935,
+      chipLightBg: 0xFFDDEBC9, chipLightText: 0xFF2F4A14);
 
-  static const samsungDark = CalTheme(
-    id: 'samsung_dark',
-    name: '삼성 다크',
-    brightness: Brightness.dark,
-    weekday: DayStyle(Color(0xFFFFFFFF)),
-    saturday: DayStyle(Color(0xFF5E8FF0)),
-    sunday: DayStyle(Color(0xFFF0605A)),
-  );
-
-  static const samsungLight = CalTheme(
-    id: 'samsung_light',
-    name: '삼성 라이트',
-    brightness: Brightness.light,
-    weekday: DayStyle(Color(0xFF111111)),
-    saturday: DayStyle(Color(0xFF1E6FE0)),
-    sunday: DayStyle(Color(0xFFE53935)),
-  );
-
-  static const pastel = CalTheme(
-    id: 'pastel',
-    name: '파스텔',
-    brightness: Brightness.light,
-    weekday: DayStyle(Color(0xFF333333)),
-    saturday: DayStyle(Color(0xFF2F6BD8), bold: true, bg: Color(0xFFEEF3FF)),
-    sunday: DayStyle(Color(0xFFD93A30), bold: true, bg: Color(0xFFFFF0EE)),
-  );
-
-  static const forest = CalTheme(
-    id: 'forest',
-    name: '숲 (앱 아이콘 색)',
-    brightness: Brightness.light,
-    weekday: DayStyle(Color(0xFF2F4A14), bold: true),
-    saturday: DayStyle(Color(0xFF2E6FB0), bold: true, bg: Color(0xFFEAF1FB)),
-    sunday: DayStyle(Color(0xFFC0392B), bold: true, bg: Color(0xFFFBECEA)),
-  );
-
-  static const darkAccent = CalTheme(
-    id: 'dark_accent',
-    name: '다크 강조',
-    brightness: Brightness.dark,
-    weekday: DayStyle(Color(0xFFEDEDED)),
-    saturday: DayStyle(Color(0xFF9EC1FF), bold: true, bg: Color(0xFF0E1A2E)),
-    sunday: DayStyle(Color(0xFFFF9E9E), bold: true, bg: Color(0xFF2E1212)),
-  );
-
-  static const defaultCustom = CalTheme(
-    id: 'custom',
-    name: '사용자 정의',
-    brightness: Brightness.dark,
-    weekday: DayStyle(Color(0xFFFFFFFF)),
-    saturday: DayStyle(Color(0xFF5E8FF0)),
-    sunday: DayStyle(Color(0xFFF0605A)),
-  );
-
-  static const List<CalTheme> presets = [
-    system,
-    samsungDark,
-    samsungLight,
-    pastel,
-    forest,
-    darkAccent,
+  static final List<ThemePreset> presets = [
+    basic,
+    ThemePreset.make('forest', '숲',
+        satDark: 0xFF7FB2E5, sunDark: 0xFFF08A6C,
+        chipDarkBg: 0xFF2E5A2E, chipDarkText: 0xFFDDF0D8,
+        satLight: 0xFF2E6FB0, sunLight: 0xFFC0392B,
+        chipLightBg: 0xFFCFE8C6, chipLightText: 0xFF24502A,
+        tint: true, weekdayDark: 0xFFE8F0DF, weekdayLight: 0xFF22361A),
+    ThemePreset.make('ocean', '바다',
+        satDark: 0xFF6EC6FF, sunDark: 0xFFFF8A80,
+        chipDarkBg: 0xFF0E4C6B, chipDarkText: 0xFFD8F1FF,
+        satLight: 0xFF0277BD, sunLight: 0xFFD84315,
+        chipLightBg: 0xFFCDEBFA, chipLightText: 0xFF0B4F70),
+    ThemePreset.make('pastel', '파스텔',
+        satDark: 0xFF8FB4FF, sunDark: 0xFFFF9E9E,
+        chipDarkBg: 0xFF4A4270, chipDarkText: 0xFFEDE7FF,
+        satLight: 0xFF2F6BD8, sunLight: 0xFFD93A30,
+        chipLightBg: 0xFFE8E1FF, chipLightText: 0xFF4A3C8C,
+        tint: true, boldWeekend: true),
+    ThemePreset.make('lavender', '라벤더',
+        satDark: 0xFF9FA8FF, sunDark: 0xFFF48FB1,
+        chipDarkBg: 0xFF4A3A6B, chipDarkText: 0xFFEEE4FF,
+        satLight: 0xFF3F51B5, sunLight: 0xFFC2185B,
+        chipLightBg: 0xFFE7DEFA, chipLightText: 0xFF4B2E83,
+        tint: true),
+    ThemePreset.make('sunset', '노을',
+        satDark: 0xFF80B3FF, sunDark: 0xFFFF8F5A,
+        chipDarkBg: 0xFF6B3A1F, chipDarkText: 0xFFFFE5D3,
+        satLight: 0xFF1E5BB8, sunLight: 0xFFE65100,
+        chipLightBg: 0xFFFFE0CC, chipLightText: 0xFF7A3A12),
+    ThemePreset.make('cherry', '체리',
+        satDark: 0xFF82A9FF, sunDark: 0xFFFF6B81,
+        chipDarkBg: 0xFF6B1E33, chipDarkText: 0xFFFFDDE5,
+        satLight: 0xFF2952C4, sunLight: 0xFFC2185B,
+        chipLightBg: 0xFFFFD9E2, chipLightText: 0xFF8A1C3A,
+        tint: true),
+    ThemePreset.make('mint', '민트',
+        satDark: 0xFF6FD3FF, sunDark: 0xFFFF8A8A,
+        chipDarkBg: 0xFF1D5C50, chipDarkText: 0xFFD8FFF4,
+        satLight: 0xFF00838F, sunLight: 0xFFD32F2F,
+        chipLightBg: 0xFFC9F2E6, chipLightText: 0xFF0F5C4D),
+    ThemePreset.make('vivid', '선명',
+        satDark: 0xFF9EC1FF, sunDark: 0xFFFF9E9E,
+        chipDarkBg: 0xFF3B5A20, chipDarkText: 0xFFE6EED9,
+        satLight: 0xFF1E4FD8, sunLight: 0xFFE00000,
+        chipLightBg: 0xFFDDEBC9, chipLightText: 0xFF2F4A14,
+        tint: true, boldWeekend: true),
+    ThemePreset.make('mono', '모노',
+        satDark: 0xFF8E8E93, sunDark: 0xFFFFFFFF,
+        chipDarkBg: 0xFF3A3A3C, chipDarkText: 0xFFF2F2F2,
+        satLight: 0xFF9E9E9E, sunLight: 0xFF000000,
+        chipLightBg: 0xFFE6E6E6, chipLightText: 0xFF222222,
+        boldWeekend: true, weekdayDark: 0xFFC7C7CC, weekdayLight: 0xFF555555),
   ];
+
+  static ThemePreset byId(String id) =>
+      presets.firstWhere((p) => p.id == id, orElse: () => basic);
+
+  /// 사용자 정의 테마 처음 값
+  static ThemeVariant defaultCustom(Brightness b) => basic.variant(b);
 }
